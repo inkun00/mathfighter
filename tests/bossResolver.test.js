@@ -196,6 +196,21 @@ test('uses the grade 6 semester 1 bank for collectible boss gimmicks', () => {
   assert.equal(problem.checkAnswer(problem.options[0]), true);
 });
 
+test('uses the grade 6 semester 2 bank for collectible boss gimmicks', () => {
+  applyCurriculumToPlayer({}, '6-2');
+  const boss = {
+    stage: 20,
+    isGimmickActive: true,
+    lastGimmickTriggerTime: 4
+  };
+
+  const problem = createBossGimmickProblem(boss, { area: 4 }, '6-2');
+  assert.equal(problem.type, 'curriculum_choice');
+  assert.match(problem.bankQuestionId, /^g6s2-/);
+  assert.equal(problem.checkAnswer(problem.options[0]), true);
+  assert.equal(createBossGimmickProblem(boss, { area: 4 }, '6-2'), problem);
+});
+
 test('creates the stage 20 positive-multiple problem', () => {
   const problem = createBossGimmickProblem({
     stage: 20,

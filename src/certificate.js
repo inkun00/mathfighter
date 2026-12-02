@@ -1,7 +1,8 @@
 import html2canvas from 'html2canvas';
 import { getStatValue } from './shop.js';
 import { isCustomMode } from './mathEngine.js';
-import { getUnitLabels, renderLearningReport } from './learningReport.js';
+import { hasCurriculumGameQuestionBank } from './curriculumProblems.js';
+import { getLearningUnitAccuracy, renderLearningReport } from './learningReport.js';
 
 let certificateResizeHandlerBound = false;
 export const CERTIFICATE_BOARD_URL = 'https://samboard.vivasam.com/studentEntry/?brdId=brd-0QR3C3WJN6RYH';
@@ -34,7 +35,7 @@ function bindCertificateResizeReset(certScreen) {
   });
 }
 
-// Draws a 5-axis Radar Chart for math areas performance analysis
+// Draws a radar chart for the units covered by this run.
 export function drawRadarChart(correctAnswers, totalAnswers, player = null) {
   const canvas = document.getElementById("certChartCanvas");
   if (!canvas) return;
@@ -47,15 +48,11 @@ export function drawRadarChart(correctAnswers, totalAnswers, player = null) {
   const centerY = canvas.height / 2;
   const radius = 80;
   
-  const labels = getUnitLabels(player, isCustomMode());
-  const numAxes = labels.length;
+  const units = getLearningUnitAccuracy(player, correctAnswers, totalAnswers, isCustomMode());
+  const numAxes = units.length;
 
   // Calculate scores (default to 60% if no questions answered yet to prevent empty graphs)
-  const scores = labels.map((_, idx) => {
-    const correct = correctAnswers[idx + 1] || 0;
-    const total = totalAnswers[idx + 1] || 0;
-    return total > 0 ? (correct / total) : 0.6; // fallback baseline 60%
-  });
+  const scores = units.map(({ correct, total }) => total > 0 ? correct / total : 0.6);
 
   // 1. Draw web grid circles (20%, 40%, 60%, 80%, 100%)
   ctx.strokeStyle = "#e2ded5";
@@ -89,7 +86,7 @@ export function drawRadarChart(correctAnswers, totalAnswers, player = null) {
     ctx.font = "bold 11px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(labels[i], labelX, labelY);
+    ctx.fillText(units[i].label, labelX, labelY);
   }
 
   // 3. Draw performance polygon
@@ -141,9 +138,12 @@ export function showCertificate(player, correctAnswers, totalAnswers, wrongQuest
   
   const descEl = document.querySelector("#certContainer .cert-desc");
   if (descEl) {
+    const mathDescription = player.curriculum === '6-2'
+      ? `위 특공대원 ${player.name}은(는) 6학년 2학기 수학 문제를 풀며 미션을 완수하였기에 이 인증서를 수여합니다.`
+      : `위 특공대원 ${player.name}은(는) 약수와 배수의 거친 수학 전투에서 훌륭한 용기와 지혜로 미션을 완수하였기에 이 인증서를 수여합니다.`;
     descEl.innerText = isCustomMode()
       ? `위 특공대원 ${player.name}은(는) 다양한 교과 지식과 생물 분류의 거친 전투에서 훌륭한 용기와 지혜로 미션을 완수하였기에 이 인증서를 수여합니다.`
-      : `위 특공대원 ${player.name}은(는) 약수와 배수의 거친 수학 전투에서 훌륭한 용기와 지혜로 미션을 완수하였기에 이 인증서를 수여합니다.`;
+      : mathDescription;
   }
   
   // Calculate final score based on level, gold and stats
@@ -181,29 +181,27 @@ export function showCertificate(player, correctAnswers, totalAnswers, wrongQuest
   const commentElement = document.getElementById("certCommentText");
 
   // Determine strengths and weaknesses
-  const labels = ["", ...getUnitLabels(player, isCustomMode())];
-  let bestAreaIdx = 1;
-  let worstAreaIdx = 1;
+  const units = getLearningUnitAccuracy(player, correctAnswers, totalAnswers, isCustomMode());
+  let bestUnitIndex = 0;
+  let worstUnitIndex = 0;
   let maxRate = -1;
   let minRate = 2;
 
-  for (let i = 1; i < labels.length; i++) {
-    const correct = correctAnswers[i] || 0;
-    const total = totalAnswers[i] || 0;
+  units.forEach(({ correct, total }, index) => {
     const rate = total > 0 ? correct / total : 0.6;
     if (rate > maxRate) {
       maxRate = rate;
-      bestAreaIdx = i;
+      bestUnitIndex = index;
     }
     if (rate < minRate) {
       minRate = rate;
-      worstAreaIdx = i;
+      worstUnitIndex = index;
     }
-  }
+  });
 
   // Handle equal edge cases
-  if (bestAreaIdx === worstAreaIdx) {
-    worstAreaIdx = (bestAreaIdx % (labels.length - 1)) + 1;
+  if (bestUnitIndex === worstUnitIndex) {
+    worstUnitIndex = (bestUnitIndex + 1) % units.length;
   }
 
   const strengthTexts = {
@@ -230,18 +228,18 @@ export function showCertificate(player, correctAnswers, totalAnswers, wrongQuest
     5: "최종 보스의 차원 융합 수학 기믹에 훌륭하게 대처한 역량이 돋보입니다. 수료 이후 중학교 1학년 소인수분해 과정으로 자연스럽게 연계 학습을 권장합니다."
   };
 
-  if (['4-1', '5-1', '6-1'].includes(player.curriculum)) {
-    strengthElement.innerText = `${labels[bestAreaIdx]} 단원의 정답률이 가장 높습니다. 개념 이해와 문제 해결 속도가 안정적입니다.`;
-    weaknessElement.innerText = `${labels[worstAreaIdx]} 단원의 오답을 시험지로 다시 풀어보며 풀이 과정을 점검해 보세요.`;
+  if (hasCurriculumGameQuestionBank(player.curriculum, isCustomMode())) {
+    strengthElement.innerText = `${units[bestUnitIndex].label} 단원의 정답률이 가장 높습니다. 개념 이해와 문제 해결 속도가 안정적입니다.`;
+    weaknessElement.innerText = `${units[worstUnitIndex].label} 단원의 오답을 시험지로 다시 풀어보며 풀이 과정을 점검해 보세요.`;
     commentElement.innerText = "단원별 기록을 바탕으로 자주 틀린 문제부터 복습하면 학습 효과를 높일 수 있습니다.";
   } else if (isCustomMode()) {
     strengthElement.innerText = "다양한 교과 단어와 카테고리의 관계를 빠르고 정확하게 분석해내는 능력이 탁월합니다.";
     weaknessElement.innerText = "특정 단어들이 어떤 분류에 속하는지 헷갈리지 않도록 복습을 통한 보완 학습을 추천합니다.";
     commentElement.innerText = "특공대의 정식 수료원으로서, 교과 퀴즈의 다양한 함정을 훌륭하게 극복하고 지혜롭게 문제를 해결한 점을 높이 칭찬합니다. 앞으로의 다른 심화 과정도 훌륭히 수행할 준비가 되었습니다!";
   } else {
-    strengthElement.innerText = strengthTexts[bestAreaIdx];
-    weaknessElement.innerText = weaknessTexts[worstAreaIdx];
-    commentElement.innerText = commentTexts[bestAreaIdx];
+    strengthElement.innerText = strengthTexts[units[bestUnitIndex].area];
+    weaknessElement.innerText = weaknessTexts[units[worstUnitIndex].area];
+    commentElement.innerText = commentTexts[units[bestUnitIndex].area];
   }
 
   requestAnimationFrame(() => {

@@ -229,7 +229,7 @@ function restoreSessionIfNeeded() {
       restoreCurriculumGameQuestionBankState(saved.curriculumQuestionBankState);
       
       if (saved.currentProblem) {
-        currentProblem = saved.currentProblem;
+        currentProblem = { ...saved.currentProblem, id: currentProblem.id };
         if (isCustomMode()) {
           const quizData = getCustomQuizData();
           const target = quizData ? quizData.find(q => q.name === currentProblem.targetNum) : null;
@@ -279,6 +279,7 @@ function restoreSessionIfNeeded() {
         boss.lastGimmickTriggerTime = saved.boss.lastGimmickTriggerTime || Date.now();
       }
       updateHUD();
+      saveSessionSnapshot();
     }
   } catch (error) {
     console.warn('Failed to restore Math Fighter session', error);

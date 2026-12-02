@@ -390,6 +390,38 @@ test('starts grade 6 semester 1 from its uploaded 120-question bank', async ({ p
   }, SESSION_KEY)).toEqual({ curriculum: '6-1', fromBank: true, remaining: 119 });
 });
 
+test('starts grade 6 semester 2 from its 200-question bank and resumes the same queue', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#playerNameInput').fill('Grade 6 Semester 2 Player');
+  await page.locator('#playerGradeSelect').selectOption('6-2');
+  await page.locator('#startGameBtn').click();
+
+  await expect(page.locator('#gameContainer')).toBeVisible();
+  const state = await page.evaluate(async key => {
+    const session = JSON.parse(sessionStorage.getItem(key));
+    const { GRADE_SIX_SEMESTER_TWO_QUESTION_BANK } = await import('/src/grade6Semester2QuestionBank.js');
+    const question = GRADE_SIX_SEMESTER_TWO_QUESTION_BANK.find(item => item.text === session.currentProblem.text);
+    return {
+      curriculum: session.player.curriculum,
+      problem: session.currentProblem,
+      remainingIds: session.curriculumQuestionBankState.remainingQuestionIds,
+      expectedId: question.id,
+      expectedAnswer: question.answer
+    };
+  }, SESSION_KEY);
+  expect(state.curriculum).toBe('6-2');
+  expect(state.problem.type).toBe('curriculum_choice');
+  expect(state.problem.options).toEqual([state.expectedAnswer]);
+  expect(state.remainingIds).toHaveLength(199);
+  expect(state.remainingIds).not.toContain(state.expectedId);
+
+  await page.reload();
+  await expect(page.locator('#gameContainer')).toBeVisible();
+  const restored = await page.evaluate(key => JSON.parse(sessionStorage.getItem(key)), SESSION_KEY);
+  expect(restored.currentProblem).toEqual(state.problem);
+  expect(restored.curriculumQuestionBankState.remainingQuestionIds).toEqual(state.remainingIds);
+});
+
 test('renders distinct projectile shapes for every firing monster', async ({ page }) => {
   await page.goto('/');
   const signatures = await page.evaluate(async () => {
@@ -1125,6 +1157,46 @@ test('uses grade 4 semester 1 content for the weakness review exam', async ({ pa
   await expect(questions.nth(1)).toContainText(/도|삼각형|평각|시계/);
   await expect(questions.nth(2)).toContainText(/×|÷|나누어|쪽씩/);
   await expect(page.locator('#examQuestionList')).not.toContainText(/최대공약수|최소공배수/);
+});
+
+test('grades numeric choices in the grade 6 semester 2 weakness review exam', async ({ page }) => {
+  await page.goto('/');
+  const question = await page.evaluate(async () => {
+    const { applyCurriculumToPlayer } = await import('/src/curriculumProblems.js');
+    const { openExamModal } = await import('/src/exam.js');
+    const { recordWrongArea } = await import('/src/shop.js');
+    const { GRADE_SIX_SEMESTER_TWO_QUESTION_BANK } = await import('/src/grade6Semester2QuestionBank.js');
+    const unit = GRADE_SIX_SEMESTER_TWO_QUESTION_BANK.filter(item => item.area === 5);
+    const numericIndex = unit.findIndex(item => typeof item.answer === 'number');
+    applyCurriculumToPlayer({}, '6-2');
+    recordWrongArea(5);
+
+    const originalRandom = Math.random;
+    Math.random = () => (numericIndex + 0.5) / unit.length;
+    try {
+      openExamModal();
+    } finally {
+      Math.random = originalRandom;
+    }
+    return unit[numericIndex];
+  });
+
+  const items = page.locator('#examQuestionList .exam-item');
+  await expect(items).toHaveCount(3);
+  for (let index = 0; index < 3; index++) {
+    const item = items.nth(index);
+    await expect(item.locator('.exam-q')).toContainText(question.text);
+    await item.locator(`input[value="${question.answer}"]`).check();
+  }
+
+  const result = page.waitForEvent('dialog').then(async dialog => {
+    const message = dialog.message();
+    await dialog.accept();
+    return message;
+  });
+  await page.locator('#submitExamBtn').click();
+  expect(await result).toContain('3/3 (100%)');
+  await expect(page.locator('#examModal')).toBeHidden();
 });
 
 test('discards a corrupted session and keeps the start screen usable', async ({ page }) => {

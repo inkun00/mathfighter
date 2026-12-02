@@ -16,6 +16,7 @@ import { GRADE_FIVE_SEMESTER_ONE_QUESTION_BANK } from '../src/grade5Semester1Que
 import { GRADE_FIVE_SEMESTER_ONE_BRAIN_QUESTION_BANK } from '../src/grade5Semester1BrainQuestionBank.js';
 import { GRADE_SIX_SEMESTER_ONE_QUESTION_BANK } from '../src/grade6Semester1QuestionBank.js';
 import { GRADE_SIX_SEMESTER_ONE_BRAIN_QUESTION_BANK } from '../src/grade6Semester1BrainQuestionBank.js';
+import { GRADE_SIX_SEMESTER_TWO_QUESTION_BANK } from '../src/grade6Semester2QuestionBank.js';
 
 test('creates solvable game-ready problems for the grade 4 semester 1 curriculum', () => {
   const player = applyCurriculumToPlayer({}, '4-1');
@@ -166,6 +167,43 @@ test('restores unused grade 6 semester 1 bank questions', () => {
   assert.ok(remaining.every(id => !consumed.includes(id)));
 });
 
+test('plays all 200 grade 6 semester 2 bank questions and restores the remaining queue', () => {
+  applyCurriculumToPlayer({}, '6-2');
+  resetCurriculumGameQuestionBank();
+  const first = Array.from({ length: 12 }, () => generateCurriculumProblem());
+  const savedState = getCurriculumGameQuestionBankState();
+  assert.equal(savedState.remainingQuestionIds.length, 188);
+
+  resetCurriculumGameQuestionBank();
+  assert.equal(restoreCurriculumGameQuestionBankState(savedState), true);
+  const remaining = Array.from({ length: 188 }, () => generateCurriculumProblem());
+  assert.deepEqual(remaining.map(problem => problem.bankQuestionId), savedState.remainingQuestionIds);
+
+  const cycle = [...first, ...remaining];
+  assert.equal(new Set(cycle.map(problem => problem.bankQuestionId)).size, 200);
+  assert.equal(new Set(cycle.map(problem => problem.text)).size, 200);
+  assert.deepEqual([4, 5, 6].map(area => cycle.filter(problem => problem.area === area).length), [70, 60, 70]);
+  for (let set = 1; set <= 4; set++) {
+    for (let question = 1; question <= 20; question++) {
+      const area = question <= 7 ? 4 : question <= 13 ? 5 : 6;
+      const variants = cycle.filter(problem => problem.sourceSet === set && problem.sourceQuestion === question);
+      assert.ok(variants.length === 2 || variants.length === 3);
+      assert.ok(variants.every(problem => problem.area === area));
+    }
+  }
+  for (let index = 0; index < 180; index += 3) {
+    assert.deepEqual(cycle.slice(index, index + 3).map(problem => problem.area).sort(), [4, 5, 6]);
+  }
+  for (const problem of cycle) {
+    assert.equal(problem.type, 'curriculum_choice');
+    assert.equal(problem.checkAnswer(problem.options[0]), true);
+    assert.equal(problem.wrongAnswers.length, 3);
+    assert.ok(problem.wrongAnswers.every(answer => !problem.checkAnswer(answer)));
+    assert.equal(new Set([problem.options[0], ...problem.wrongAnswers].map(String)).size, problem.wrongAnswers.length + 1);
+  }
+  assert.notEqual(generateCurriculumProblem().bankQuestionId, cycle.at(-1).bankQuestionId);
+});
+
 test('creates three grade 4 semester 1 brain-training questions from distinct units', () => {
   applyCurriculumToPlayer({}, '4-1');
   const questions = generateCurriculumBrainTrainingQuestions();
@@ -287,6 +325,31 @@ test('uses grade 6 brain questions without repeating the first 66 questions', ()
   assert.ok(cycle.every(question => question.allowDecimal));
 });
 
+test('uses the numeric grade 6 semester 2 bank subset for brain training and restores its queue', () => {
+  applyCurriculumToPlayer({}, '6-2');
+  resetCurriculumGameQuestionBank();
+  const eligible = GRADE_SIX_SEMESTER_TWO_QUESTION_BANK.filter(question => typeof question.answer === 'number');
+  const sourceByBrainId = new Map(eligible.map(question => [`brain-${question.id}`, question]));
+  const first = generateCurriculumBrainTrainingQuestions();
+  const savedState = getCurriculumGameQuestionBankState();
+  assert.deepEqual(first.map(question => question.area).sort(), [4, 5, 6]);
+  assert.equal(savedState.remainingBrainQuestionIds.length, eligible.length - 3);
+
+  resetCurriculumGameQuestionBank();
+  assert.equal(restoreCurriculumGameQuestionBankState(savedState), true);
+  const remaining = Array.from({ length: Math.ceil((eligible.length - 3) / 3) }, () => (
+    generateCurriculumBrainTrainingQuestions()
+  )).flat().slice(0, eligible.length - 3);
+  assert.deepEqual(remaining.map(question => question.bankQuestionId), savedState.remainingBrainQuestionIds);
+  for (const question of [...first, ...remaining]) {
+    const source = sourceByBrainId.get(question.bankQuestionId);
+    assert.equal(question.text, source.text);
+    assert.equal(question.answer, String(source.answer));
+    assert.deepEqual(question.options, []);
+    assert.equal(question.allowDecimal, true);
+  }
+});
+
 test('creates grade 4 semester 1 review questions from recorded weak units', () => {
   applyCurriculumToPlayer({}, '4-1');
   const questions = generateCurriculumReviewQuestions([2, 4]);
@@ -323,8 +386,21 @@ test('creates grade 6 semester 1 review questions from its uploaded bank', () =>
 });
 
 test('keeps curriculum review generation disabled outside bank-backed curricula', () => {
-  applyCurriculumToPlayer({}, '6-2');
+  applyCurriculumToPlayer({}, '5-2');
   assert.equal(generateCurriculumReviewQuestions([1, 2]), null);
+});
+
+test('reviews only units covered by the grade 6 semester 2 bank', () => {
+  applyCurriculumToPlayer({}, '6-2');
+  const weakUnits = generateCurriculumReviewQuestions([1, 6, 4]);
+  const defaultUnits = generateCurriculumReviewQuestions([1, 2, 3]);
+
+  assert.deepEqual(weakUnits.map(question => question.area), [6, 4, 6]);
+  assert.deepEqual(defaultUnits.map(question => question.area), [4, 5, 6]);
+  for (const question of [...weakUnits, ...defaultUnits]) {
+    assert.ok(GRADE_SIX_SEMESTER_TWO_QUESTION_BANK.some(source => source.id === question.bankQuestionId));
+    assert.ok(question.options.includes(question.answer));
+  }
 });
 
 test('restores legacy grades and current curriculum selections', () => {

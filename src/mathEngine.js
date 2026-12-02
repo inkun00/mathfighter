@@ -48,7 +48,7 @@ export function getLCM(a, b) {
 }
 
 export function generateBrainTrainingQuestions(stage = 1) {
-  const curriculumQuestions = generateCurriculumBrainTrainingQuestions();
+  const curriculumQuestions = generateCurriculumBrainTrainingQuestions(isCustomMode());
   if (curriculumQuestions) return curriculumQuestions;
 
   if (isCustomMode()) {
@@ -577,7 +577,7 @@ function getSimilarQuestionsLegacy(wrongAreas) {
 }
 
 export function getSimilarQuestions(wrongAreas) {
-  const curriculumQuestions = generateCurriculumReviewQuestions(wrongAreas);
+  const curriculumQuestions = generateCurriculumReviewQuestions(wrongAreas, isCustomMode());
   if (curriculumQuestions) return curriculumQuestions;
 
   if (isCustomMode()) {

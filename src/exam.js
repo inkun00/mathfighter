@@ -100,7 +100,7 @@ function evaluateAnswers(onCloseCallback) {
     const userAns = getQuestionAnswer(q);
     const isMultipleChoice = q.options && q.options.length > 0;
     if (isMultipleChoice) {
-      if (userAns === q.answer) {
+      if (userAns === String(q.answer)) {
         correctCount++;
       }
     } else {

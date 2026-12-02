@@ -4,12 +4,14 @@ import { GRADE_FIVE_SEMESTER_ONE_QUESTION_BANK } from './grade5Semester1Question
 import { GRADE_FIVE_SEMESTER_ONE_BRAIN_QUESTION_BANK } from './grade5Semester1BrainQuestionBank.js';
 import { GRADE_SIX_SEMESTER_ONE_QUESTION_BANK } from './grade6Semester1QuestionBank.js';
 import { GRADE_SIX_SEMESTER_ONE_BRAIN_QUESTION_BANK } from './grade6Semester1BrainQuestionBank.js';
+import { GRADE_SIX_SEMESTER_TWO_QUESTION_BANK } from './grade6Semester2QuestionBank.js';
 
 const SUPPORTED_CURRICULA = new Set(['4-1', '4-2', '5-1', '5-2', '6-1', '6-2']);
 const GAME_QUESTION_BANKS = new Map([
   ['4-1', GRADE_FOUR_SEMESTER_ONE_QUESTION_BANK.map(question => ({ ...question, curriculum: '4-1' }))],
   ['5-1', GRADE_FIVE_SEMESTER_ONE_QUESTION_BANK],
-  ['6-1', GRADE_SIX_SEMESTER_ONE_QUESTION_BANK]
+  ['6-1', GRADE_SIX_SEMESTER_ONE_QUESTION_BANK],
+  ['6-2', GRADE_SIX_SEMESTER_TWO_QUESTION_BANK]
 ]);
 const QUESTION_BANK_BY_ID = new Map(
   [...GAME_QUESTION_BANKS.values()].flat().map(question => [question.id, question])
@@ -17,7 +19,17 @@ const QUESTION_BANK_BY_ID = new Map(
 const BRAIN_QUESTION_BANKS = new Map([
   ['4-1', GRADE_FOUR_SEMESTER_ONE_BRAIN_QUESTION_BANK.map(question => ({ ...question, curriculum: '4-1' }))],
   ['5-1', GRADE_FIVE_SEMESTER_ONE_BRAIN_QUESTION_BANK],
-  ['6-1', GRADE_SIX_SEMESTER_ONE_BRAIN_QUESTION_BANK]
+  ['6-1', GRADE_SIX_SEMESTER_ONE_BRAIN_QUESTION_BANK],
+  ['6-2', GRADE_SIX_SEMESTER_TWO_QUESTION_BANK
+    .filter(question => typeof question.answer === 'number')
+    .map(question => ({
+      id: `brain-${question.id}`,
+      curriculum: question.curriculum,
+      area: question.area,
+      text: question.text,
+      answer: String(question.answer),
+      allowDecimal: true
+    }))]
 ]);
 const BRAIN_QUESTION_BANK_BY_ID = new Map(
   [...BRAIN_QUESTION_BANKS.values()].flat().map(question => [question.id, question])
@@ -61,7 +73,7 @@ function createChoiceProblem(area, text, answer, wrongAnswers) {
 
 function buildGameQuestionQueue(curriculum) {
   const bank = GAME_QUESTION_BANKS.get(curriculum) || [];
-  const areas = [...new Set(bank.map(question => question.area))].sort((a, b) => a - b);
+  const areas = getCurriculumGameQuestionAreas(curriculum);
   const questionsByArea = new Map();
   for (const area of areas) {
     questionsByArea.set(area, shuffle(bank.filter(question => question.area === area)));
@@ -362,6 +374,15 @@ export function restorePlayerCurriculum(player, snapshot, selectElement) {
   return player;
 }
 
+export function hasCurriculumGameQuestionBank(curriculum, customMode = false) {
+  return GAME_QUESTION_BANKS.has(curriculum) && !(customMode && curriculum === '6-2');
+}
+
+export function getCurriculumGameQuestionAreas(curriculum) {
+  const bank = GAME_QUESTION_BANKS.get(curriculum) || [];
+  return [...new Set(bank.map(question => question.area))].sort((a, b) => a - b);
+}
+
 export function generateCurriculumProblem(curriculum = activeCurriculum) {
   if (!GAME_QUESTION_BANKS.has(curriculum)) return null;
   if (gameQuestionQueue.length === 0 || gameQuestionBankCurriculum !== curriculum) {
@@ -373,14 +394,15 @@ export function generateCurriculumProblem(curriculum = activeCurriculum) {
   return createBankProblem(question);
 }
 
-export function generateCurriculumReviewQuestions(wrongAreas) {
-  if (activeCurriculum === '5-1' || activeCurriculum === '6-1') {
+export function generateCurriculumReviewQuestions(wrongAreas, customMode = false) {
+  if (!hasCurriculumGameQuestionBank(activeCurriculum, customMode)) return null;
+  if (activeCurriculum !== '4-1') {
     const bank = GAME_QUESTION_BANKS.get(activeCurriculum);
-    const areaCount = new Set(bank.map(question => question.area)).size;
+    const areas = getCurriculumGameQuestionAreas(activeCurriculum);
     const validAreas = Array.isArray(wrongAreas)
-      ? wrongAreas.filter(area => Number.isInteger(area) && area >= 1 && area <= areaCount)
+      ? wrongAreas.filter(area => areas.includes(area))
       : [];
-    const baseAreas = validAreas.length > 0 ? validAreas : [1, 2, 3];
+    const baseAreas = validAreas.length > 0 ? validAreas : areas.slice(0, 3);
     const stamp = Date.now().toString(36);
 
     return Array.from({ length: 3 }, (_, index) => {
@@ -397,8 +419,6 @@ export function generateCurriculumReviewQuestions(wrongAreas) {
       };
     });
   }
-  if (activeCurriculum !== '4-1') return null;
-
   const validAreas = Array.isArray(wrongAreas)
     ? wrongAreas.filter(area => Number.isInteger(area) && area >= 1 && area <= GRADE_FOUR_SEMESTER_ONE_GENERATORS.length)
     : [];
@@ -421,8 +441,10 @@ export function generateCurriculumReviewQuestions(wrongAreas) {
   });
 }
 
-export function generateCurriculumBrainTrainingQuestions() {
-  if (!BRAIN_QUESTION_BANKS.has(activeCurriculum)) return null;
+export function generateCurriculumBrainTrainingQuestions(customMode = false) {
+  if (!BRAIN_QUESTION_BANKS.has(activeCurriculum) || !hasCurriculumGameQuestionBank(activeCurriculum, customMode)) {
+    return null;
+  }
   const stamp = Date.now().toString(36);
   const selected = [];
   while (selected.length < 3) {

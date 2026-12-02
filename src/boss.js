@@ -377,7 +377,7 @@ export class Boss {
       ctx.textAlign = 'center';
       
       let alertMsg = "";
-      if (this.gimmickPrompt) alertMsg = `[4학년 1학기 정답 수집: ${this.gimmickAnswerCount}/${this.gimmickRequiredCount}]`;
+      if (this.gimmickPrompt) alertMsg = `[정답 수집: ${this.gimmickAnswerCount}/${this.gimmickRequiredCount}]`;
       else if (this.stage === 10) alertMsg = `[골렘 쉴드 작동: 36의 약수 수집! ${this.gimmickAnswerCount}/${this.gimmickRequiredCount}]`;
       else if (this.stage === 20) alertMsg = `[시한폭탄 작동: 7의 배수를 먹어 해체!]`;
       else if (this.stage === 30) alertMsg = `[레이저 난사: 12와 18의 공약수 발판 대피!]`;

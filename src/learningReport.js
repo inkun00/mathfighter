@@ -1,3 +1,5 @@
+import { getCurriculumGameQuestionAreas } from './curriculumProblems.js';
+
 const DEFAULT_LABELS = ['약수', '배수', '수의 관계', '공약수', '공배수'];
 const GRADE_FOUR_SEMESTER_ONE_LABELS = ['큰 수', '각도', '곱셈과 나눗셈', '평면도형의 이동', '규칙 찾기'];
 const GRADE_FIVE_SEMESTER_ONE_LABELS = [
@@ -7,6 +9,10 @@ const GRADE_FIVE_SEMESTER_ONE_LABELS = [
 const GRADE_SIX_SEMESTER_ONE_LABELS = [
   '분수의 나눗셈', '각기둥과 각뿔', '소수의 나눗셈',
   '비와 비율', '여러 가지 그래프', '직육면체의 겉넓이와 부피'
+];
+const GRADE_SIX_SEMESTER_TWO_LABELS = [
+  '분수의 나눗셈', '소수의 나눗셈', '공간과 입체',
+  '비례식과 비례배분', '원의 넓이', '원기둥, 원뿔, 구'
 ];
 const CUSTOM_LABELS = ['단어 매칭', '카테고리 분류', '순발력', '집중력', '정확도'];
 const MAX_WRONG_QUESTIONS = 50;
@@ -31,6 +37,7 @@ export function getUnitLabels(player, customMode = false) {
   if (player?.curriculum === '4-1') return GRADE_FOUR_SEMESTER_ONE_LABELS;
   if (player?.curriculum === '5-1') return GRADE_FIVE_SEMESTER_ONE_LABELS;
   if (player?.curriculum === '6-1') return GRADE_SIX_SEMESTER_ONE_LABELS;
+  if (player?.curriculum === '6-2') return GRADE_SIX_SEMESTER_TWO_LABELS;
   return DEFAULT_LABELS;
 }
 
@@ -85,6 +92,13 @@ export function getUnitAccuracy(correctAnswers, totalAnswers, labels) {
     const total = totalAnswers[area] || 0;
     return { area, label, correct, total, rate: total > 0 ? Math.round((correct / total) * 100) : 0 };
   });
+}
+
+export function getLearningUnitAccuracy(player, correctAnswers, totalAnswers, customMode = false) {
+  const labels = getUnitLabels(player, customMode);
+  const areas = customMode ? [] : getCurriculumGameQuestionAreas(player?.curriculum);
+  const accuracy = getUnitAccuracy(correctAnswers, totalAnswers, labels);
+  return areas.length > 0 ? accuracy.filter(unit => areas.includes(unit.area)) : accuracy;
 }
 
 export function getFrequentWrongQuestions(wrongQuestionStats, limit = 10) {
@@ -148,7 +162,7 @@ export function printLearningWorksheet(data, openWindow = window.open) {
 
 export function renderLearningReport({ player, correctAnswers, totalAnswers, wrongQuestionStats, customMode }) {
   const labels = getUnitLabels(player, customMode);
-  const accuracy = getUnitAccuracy(correctAnswers, totalAnswers, labels);
+  const accuracy = getLearningUnitAccuracy(player, correctAnswers, totalAnswers, customMode);
   const questions = getFrequentWrongQuestions(wrongQuestionStats);
   const accuracyContainer = document.getElementById('unitAccuracyList');
   const wrongContainer = document.getElementById('frequentWrongList');

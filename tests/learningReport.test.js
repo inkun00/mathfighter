@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   buildWorksheetHtml,
   getFrequentWrongQuestions,
+  getLearningUnitAccuracy,
   getUnitAccuracy,
   getUnitLabels,
   recordProblemAttempt
@@ -43,6 +44,17 @@ test('provides all six grade 6 semester 1 unit labels', () => {
   ]);
 });
 
+test('reports grade 6 semester 2 accuracy against the bank units and their original area numbers', () => {
+  const player = { curriculum: '6-2' };
+  const correct = { 1: 8, 5: 2 };
+  const total = { 1: 10, 5: 3 };
+
+  assert.deepEqual(getLearningUnitAccuracy(player, correct, total), [
+    { area: 4, label: '비례식과 비례배분', correct: 0, total: 0, rate: 0 },
+    { area: 5, label: '원의 넓이', correct: 2, total: 3, rate: 67 },
+    { area: 6, label: '원기둥, 원뿔, 구', correct: 0, total: 0, rate: 0 }
+  ]);
+});
 test('builds a two-page worksheet with questions first and answers second', () => {
   const html = buildWorksheetHtml({
     playerName: '테스트 학생',

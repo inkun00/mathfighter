@@ -97,6 +97,27 @@ test('prioritizes grade 6 semester 1 brain-training bank over custom quiz data',
   applyCurriculumToPlayer({}, '5-1');
 });
 
+test('preserves custom quiz review and brain training under the grade 6 semester 2 selection', () => {
+  applyCurriculumToPlayer({}, '6-2');
+  const customQuiz = [
+    { name: '임의 문제 1', items: ['10', '20'] },
+    { name: '임의 문제 2', items: ['30', '40'] },
+    { name: '임의 문제 3', items: ['50', '60'] }
+  ];
+  setCustomQuizData(customQuiz);
+
+  try {
+    const customTitles = new Set(customQuiz.map(question => question.name));
+    assert.ok(getSimilarQuestions([4]).every(question => (
+      customTitles.has(question.text.replace(/ - 다음 중 틀린 답은\?$/, ''))
+    )));
+    assert.ok(generateBrainTrainingQuestions(1).every(question => customTitles.has(question.text)));
+  } finally {
+    setCustomQuizData(null);
+    applyCurriculumToPlayer({}, '5-1');
+  }
+});
+
 test('uses a 25:75 correct-to-wrong drop ratio for every problem type', () => {
   assert.equal(getCorrectDropChance({ type: 'curriculum_choice' }), 0.25);
   assert.equal(getCorrectDropChance({ type: 'custom_text' }), 0.25);

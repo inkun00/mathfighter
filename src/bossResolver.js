@@ -1,10 +1,12 @@
-import { generateCurriculumProblem } from './curriculumProblems.js';
+import { generateCurriculumProblem, hasCurriculumGameQuestionBank } from './curriculumProblems.js';
+import { isCustomMode } from './mathEngine.js';
 
 const CURRICULUM_GIMMICK_STAGES = new Set([10, 20, 40, 50]);
-const QUESTION_BANK_CURRICULA = new Set(['4-1', '5-1', '6-1']);
 
 function createCurriculumBossProblem(boss, curriculum) {
-  if (!QUESTION_BANK_CURRICULA.has(curriculum) || !CURRICULUM_GIMMICK_STAGES.has(boss.stage)) return null;
+  if (!CURRICULUM_GIMMICK_STAGES.has(boss.stage) || !hasCurriculumGameQuestionBank(curriculum, isCustomMode())) {
+    return null;
+  }
 
   const gimmickKey = `${boss.stage}-${boss.lastGimmickTriggerTime}`;
   if (boss.curriculumGimmickProblem?.gimmickKey === gimmickKey) {
